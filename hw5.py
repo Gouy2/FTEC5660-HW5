@@ -31,6 +31,7 @@ import argparse
 import ast
 import csv
 import json
+import math
 import operator
 import os
 import random
@@ -50,26 +51,83 @@ WORKERS = 16        # questions answered at the same time
 # grade on another desk, so do not write this desk's house style here.
 INITIAL_INSTRUCTIONS = (
     "You are an analyst at an equity research desk. You answer questions "
-    "about a company's annual report. Use the table and the text."
+    "about a company's annual report using the table and the text. "
+    "Carefully match the exact row label and year columns (tables often list "
+    "the newest year on the left). Numbers in parentheses such as (1,244) "
+    "are negative (-1244). Follow any desk-specific calculation rules below "
+    "precisely, and never round intermediate or final values."
 )
 
 # The reply format is added after the instructions on every call.
 ANSWER_FORMAT = """
-Reply with JSON only: {"answer": <a number>}
-Give amounts in the units of the table (no $ or commas) and percentages as a
-number (12.5 means 12.5%). Do not round to fewer than 4 decimals."""
+Reply with a single JSON object only (no markdown fences, no extra text):
+{"values": "<exact numbers from the table with their years, converting (x) to -x>", "formula": "<pure Python math expression using only numbers, + - * / ** ( ) abs(), no variables, no round()>", "answer": <numeric result>}
+Give amounts in the exact units of the table (no $ or commas) and percentages as a
+number (12.5 means 12.5%). Never call round() inside formula and do not round to fewer than 4 decimals."""
+
+
+def _parse_answer_json(text: str) -> dict:
+    """Parse JSON from model reply, with fallbacks for minor formatting slips."""
+    parsed = parse_json(text)
+    if parsed:
+        return parsed
+    raw = str(text or "")
+    # Try every balanced-looking {...} candidate from last to first
+    for m in reversed(list(re.finditer(r"\{[^{}]*\}", raw, re.S))):
+        try:
+            obj = json.loads(m.group(0))
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            continue
+    # Last-resort regex extraction of formula / answer fields
+    out: dict[str, Any] = {}
+    fm = re.search(r'"formula"\s*:\s*"([^"]+)"', raw)
+    if fm:
+        out["formula"] = fm.group(1)
+    am = re.search(r'"answer"\s*:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)', raw)
+    if am:
+        out["answer"] = float(am.group(1))
+    return out
+
+
+def _eval_formula(formula: Any) -> float | None:
+    """Clean and evaluate a numeric formula with the provided calc()."""
+    if not isinstance(formula, str):
+        return None
+    expr = formula.strip()
+    if not expr:
+        return None
+    # If model wrote "expr = result", evaluate the left-hand expression
+    if "=" in expr:
+        expr = expr.split("=", 1)[0].strip()
+    expr = (expr.replace("×", "*").replace("÷", "/")
+                .replace("−", "-").replace("–", "-")
+                .replace("$", "").replace("%", "")
+                .replace("^", "**"))
+    # Strip trailing/inline comments or spaces cleanly
+    val = calc(expr)
+    if val is not None and math.isfinite(val):
+        return val
+    return None
 
 
 def answer(llm: Any, instructions: str, item: dict) -> float | None:
-    """Answer ONE question with the given instructions; return a number.
+    """Answer ONE question using PAL: extract values, write a formula, evaluate with calc().
 
     ``item`` has "id", "report" (the table and the text) and "question".
-    This simple version makes one call. You may change it, e.g. ask for a
-    formula and compute it with calc(formula), the provided calculator.
+    Makes a single LLM call per question so improve() retains full call budget.
     """
     reply = ask(llm, instructions + "\n" + ANSWER_FORMAT,
                 item["report"] + "\n\nQUESTION: " + item["question"])
-    return to_float(parse_json(reply).get("answer"))
+    data = _parse_answer_json(reply)
+    result = _eval_formula(data.get("formula"))
+    if result is not None:
+        return result
+    fallback = to_float(data.get("answer"))
+    if fallback is not None and math.isfinite(fallback):
+        return fallback
+    return None
 
 
 def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
