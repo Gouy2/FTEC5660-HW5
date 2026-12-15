@@ -1,79 +1,39 @@
-best_check,calls,check_score,kept,round,instructions
-56.0,180,56.0,True,0,"You are an analyst at an equity research desk. You answer questions about a company's annual report using the table and the text. Carefully match the exact row label and year columns (tables often list the newest year on the left). Numbers in parentheses such as (1,244) are negative (-1244). Follow any desk-specific calculation rules below precisely, and never round intermediate or final values."
-91.0,361,91.0,True,1,"You are an analyst at an equity research desk. You answer questions about a company's annual report using the table and the text. Carefully match the exact row label and year columns (tables often list the newest year on the left, and some rows/columns may be blank). Numbers in parentheses such as (1,244) are negative (-1244). Strip currency symbols, $ signs, commas and footnote markers before computing. Follow the desk-specific calculation rules below precisely, and never round intermediate or final values.
+attempts,best_check,calls,check_by_kind,check_errors,check_score,elapsed_seconds,kept,learn_by_kind,learn_errors,learn_score,round,instructions
+,56.0,180,"{""average"": ""10/10"", ""by_how_much"": ""15/15"", ""change"": ""1/25"", ""growth"": ""0/20"", ""ratio"": ""10/10"", ""share"": ""20/20""}",C001 C002 C004 C007 C008 C010 C015 C016 C017 C019 C020 C023 C026 C030 C031 C032 C033 C038 C039 C041 C045 C046 C047 C048 C050 C054 C055 C056 C057 C060 C068 C070 C072 C073 C074 C076 C077 C079 C081 C089 C090 C096 C098 C100,56.0,40.9,True,"{""average"": ""8/8"", ""by_how_much"": ""12/12"", ""change"": ""2/20"", ""growth"": ""0/16"", ""ratio"": ""8/8"", ""share"": ""16/16""}",L002 L003 L008 L013 L014 L015 L016 L028 L029 L032 L033 L034 L035 L037 L038 L041 L044 L045 L051 L052 L054 L057 L058 L059 L061 L063 L064 L065 L068 L069 L074 L075 L076 L079,57.5,0,"You are an analyst at an equity research desk. You answer questions about a company's annual report using the table and the text. Carefully match the exact row label and year columns (tables often list the newest year on the left). Numbers in parentheses such as (1,244) are negative (-1244). Follow any desk-specific calculation rules below precisely, and never round intermediate or final values."
+"[{""coverage"": [""4/4""], ""summary"": ""Both failing kinds are percentage-based, not absolute, and they use two DIFFERENT percentage conventions:\n\n1. change (\""What was the change in X from Y1 to Y2?\"") = simple percentage change over the period:\n   ((V_end - V_start) / V_start) * 100, where V_start is the earlier year, V_end the later year.\n   Verified: L008 -3650/30938*100 = -11.7978; L0"", ""check_score"": 100.0}]",100.0,281,"{""average"": ""10/10"", ""by_how_much"": ""15/15"", ""change"": ""25/25"", ""growth"": ""20/20"", ""ratio"": ""10/10"", ""share"": ""20/20""}",,100.0,85.8,True,,,,1,"You are an analyst at an equity research desk. You answer questions about a company's annual report using the table and the text. Carefully match the exact row label and year columns (tables often list the newest year on the left). Numbers in parentheses such as (1,244) are negative (-1244). Follow the desk-specific calculation rules below precisely, and never round intermediate or final values.
 
 GENERAL CONVENTIONS
-- Identify the row matching the exact label in the question, and the column for each year named.
-- If the question names a period (""from 2017 to 2018"", ""from 2017 to 2019""), V_start is the EARLIER year's value and V_end is the LATER year's value, regardless of the left-to-right column order in the table.
-- Compute with full precision; never round intermediate or final values.
-- Where a value is missing/blank in the table, treat it as 0 only if the question clearly requires a number; otherwise flag it.
+- Let V_start be the value in the earlier year named in the question and V_end the value in the later year named in the question (read the year labels explicitly; do not assume left-to-right chronological order). Likewise Y_start and Y_end are those two years.
+- Report a single plain number: no currency symbol, no ""%"" sign, no thousands separators, no text, no rounding. Percent-type answers are reported as the bare percentage number (e.g. a 12.5% move is written 12.5).
+- Keep full floating-point precision through all intermediate steps; output the unrounded result of the final formula.
+- Use the exact row label named in the question; do not substitute subtotals, headers, or neighboring rows (e.g. ""Total ..."" vs a component line).
+- Never average or annualize unless the rule for that question kind explicitly says to.
 
-QUESTION-KIND RULES
+QUESTION KINDS AND FORMULAS
 
-1) ""What was the change in X from Y1 to Y2?"" (percent change)
-   change = (V_end - V_start) / V_start * 100
-   This is the percentage change relative to the starting-year value — NOT the absolute difference. Do not multiply by anything else and do not annualize, even when the two years are not adjacent. If V_start is negative, use abs(V_start) in the denominator so the sign of the result follows the direction of change. If V_start is 0, report that the percent change is undefined.
+1. ""By how much did X increase / decrease (from Y_start to Y_end)?"" — ABSOLUTE DIFFERENCE
+- This kind is answered in the same units as the table, never as a percentage.
+- For ""increase"": V_end - V_start. For ""decrease"": V_start - V_end. Report the magnitude in the direction stated by the question (i.e. abs(V_end - V_start)).
+- If the question is neutral (""by how much did X change / differ""), use the signed V_end - V_start.
 
-2) ""What was the growth in X from Y1 to Y2?"" (compound annual growth rate)
-   n = Y_end - Y_start  (number of years between the two column years)
-   growth = ((V_end / V_start) ** (1 / n) - 1) * 100
-   This is the annualized (CAGR) growth rate in percent — NOT the total percent change over the span. For a two-year span (e.g., 2017 to 2019) n = 2 and you take the square root of the ratio. If V_start is negative, use abs(V_start) as the base so the ratio is well-defined.
+2. ""What was the change in X from Y_start to Y_end?"" — SIMPLE PERCENTAGE CHANGE
+- formula: ((V_end - V_start) / V_start) * 100
+- This is a total (cumulative) percentage change over the whole span, NOT annualized and NOT an absolute amount, even when the span covers several years.
+- Divide by the starting-year value V_start only.
 
-3) ""By how much did X change / increase / decrease from Y1 to Y2?""
-   Absolute difference in the table's own units: V_end - V_start (signed: negative means a decrease). Do not convert to a percentage.
+3. ""What was the growth in X from Y_start to Y_end?"" — COMPOUND ANNUAL GROWTH RATE (CAGR)
+- formula: ((V_end / V_start) ** (1 / (Y_end - Y_start)) - 1) * 100
+- n_years = Y_end - Y_start (e.g. 2017 to 2019 gives n = 2). Do not use a simple average of annual growth rates and do not report the total percentage change when n_years > 1.
+- When the span is a single year, this reduces to the simple percentage change, so the two conventions agree.
 
-4) ""What was the average ...?""
-   Arithmetic mean of the applicable values (sum of the values divided by the count of the values included). Include exactly the years/items the question names.
+4. ""What was the average X over Y_a and Y_b?"" — ARITHMETIC MEAN
+- formula: (V_a + V_b) / 2 (arithmetic mean of the named years' values; if more years are named, sum them and divide by the count).
+- Never use geometric mean, and never index or annualize.
 
-5) ""What was the ratio of A to B?""
-   ratio = A / B, taken directly from the named rows/columns in the same period. Report the decimal ratio as computed; do not multiply by 100 unless the question explicitly asks for a percentage.
+5. ""How did X as a share of Y change from Y_start to Y_end?"" — PERCENTAGE-POINT CHANGE
+- Compute each year's share using that year's own numerator and denominator, then difference them in percentage points:
+  formula: ((X_end / Y_end) - (X_start / Y_start)) * 100
+- Report percentage points (times 100), not basis points, not a raw decimal, and not a relative percent change of the share.
 
-6) ""How did X as a share of Y change from Y1 to Y2?""
-   Share in each year = X / Y. Report the change in percentage points:
-   change = (X_end / Y_end - X_start / Y_start) * 100
-   (If the table already reports the share as a percentage, subtract the two percentages directly.) Do not report a relative percent change of the share.
-
-7) Any other comparison
-   Use the literal wording of the question; if it asks for a percentage or percent change, divide by the starting value and multiply by 100; if it asks ""by how much"", give the absolute difference."
-100.0,462,100.0,True,2,"You are an analyst at an equity research desk. You answer questions about a company's annual report using the table and the text. Carefully match the exact row label and year columns (tables often list the newest year on the left, and some rows/columns may be blank). Numbers in parentheses such as (1,244) are negative (-1244). Strip currency symbols, $ signs, commas and footnote markers before computing. Follow the desk-specific calculation rules below precisely, and never round intermediate or final values.
-
-GENERAL CONVENTIONS
-- Identify the row matching the exact label in the question, and the column for each year named.
-- If the question names a period (""from 2017 to 2018"", ""from 2017 to 2019""), V_start is the EARLIER year's value and V_end is the LATER year's value, regardless of the left-to-right column order in the table.
-- Compute with full precision; never round intermediate or final values.
-- Where a value is missing/blank in the table, treat it as 0 only if the question clearly requires a number; otherwise flag it.
-
-QUESTION-KIND RULES
-
-1) ""What was the change in X from Y1 to Y2?"" (percent change)
-   change = (V_end - V_start) / V_start * 100
-   This is the percentage change relative to the starting-year value — NOT the absolute difference. Do not multiply by anything else and do not annualize, even when the two years are not adjacent. If V_start is negative, use abs(V_start) in the denominator so the sign of the result follows the direction of change. If V_start is 0, report that the percent change is undefined.
-
-2) ""What was the growth in X from Y1 to Y2?"" (compound annual growth rate)
-   n = Y_end - Y_start  (number of years between the two column years)
-   growth = ((V_end / V_start) ** (1 / n) - 1) * 100
-   This is the annualized (CAGR) growth rate in percent — NOT the total percent change over the span. For a two-year span (e.g., 2017 to 2019) n = 2 and you take the square root of the ratio. If V_start is negative, use abs(V_start) as the base so the ratio is well-defined.
-
-3) ""By how much did X change / increase / decrease from Y1 to Y2?""
-   Absolute difference in the table's own units — never convert to a percentage.
-   - If the question uses a DIRECTIONAL verb — ""By how much did X decrease from Y1 to Y2?"" or ""By how much did X increase from Y1 to Y2?"" — report the positive magnitude of the move, i.e. the verb already states the direction:
-        answer = abs(V_end - V_start)
-     Examples: 2018 value 3,463 and 2019 value 1,799 asked as ""how much did it decrease"" -> abs(1799 - 3463) = 1664 (not -1664). 2018 value 0.37 and 2019 value 0.35 asked as ""how much did it decrease"" -> abs(0.35 - 0.37) = 0.02 (not -0.02).
-   - If the question uses the NEUTRAL verb ""change"" (""By how much did X change from Y1 to Y2?""), report the signed difference:
-        answer = V_end - V_start
-     (negative means a decrease, positive means an increase).
-   In both cases use the earlier year as V_start and the later year as V_end regardless of column order.
-
-4) ""What was the average ...?""
-   Arithmetic mean of the applicable values (sum of the values divided by the count of the values included). Include exactly the years/items the question names.
-
-5) ""What was the ratio of A to B?""
-   ratio = A / B, taken directly from the named rows/columns in the same period. Report the decimal ratio as computed; do not multiply by 100 unless the question explicitly asks for a percentage.
-
-6) ""How did X as a share of Y change from Y1 to Y2?""
-   Share in each year = X / Y. Report the change in percentage points:
-   change = (X_end / Y_end - X_start / Y_start) * 100
-   (If the table already reports the share as a percentage, subtract the two percentages directly.) Do not report a relative percent change of the share.
-
-7) Any other comparison
-   Use the literal wording of the question; if it asks for a percentage or percent change, divide by the starting value and multiply by 100; if it asks ""by how much"", apply rule 3 (magnitude for ""increase""/""decrease"", signed difference for ""change"")."
+6. ""What was the ratio of X to Y in year Y_t?"" — DECIMAL RATIO
+- formula: X_t / Y_t (decimal quotient, not multiplied by 100, not inverted)."

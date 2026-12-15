@@ -1,24 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 450" width="820" height="450" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-  <rect width="820" height="450" rx="14" fill="#f8fafc"/>
-  <text x="410.0" y="32" text-anchor="middle" font-size="16.5" font-weight="700" fill="#0f172a">Harbour Equity Research (public_desk): Check Score per Round &amp; Final Test Score</text>
-  <text x="410.0" y="53" text-anchor="middle" font-size="11.5" fill="#64748b">Source: history.csv (check.json, 100 Qs) &amp; results.csv (test.json, 100 Qs) · Early-stopped at Round 2 (100% check)</text>
-
-  <!-- Plot area -->
-  <rect x="78" y="92" width="577" height="266" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-  <line x1="78" y1="358.0" x2="655" y2="358.0" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="362.0" text-anchor="end" font-size="11.5" fill="#475569">0%</text><line x1="78" y1="304.8" x2="655" y2="304.8" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="308.8" text-anchor="end" font-size="11.5" fill="#475569">20%</text><line x1="78" y1="251.6" x2="655" y2="251.6" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="255.6" text-anchor="end" font-size="11.5" fill="#475569">40%</text><line x1="78" y1="198.4" x2="655" y2="198.4" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="202.4" text-anchor="end" font-size="11.5" fill="#475569">60%</text><line x1="78" y1="145.2" x2="655" y2="145.2" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="149.2" text-anchor="end" font-size="11.5" fill="#475569">80%</text><line x1="78" y1="92.0" x2="655" y2="92.0" stroke="#e2e8f0" stroke-width="1"/><text x="66" y="96.0" text-anchor="end" font-size="11.5" fill="#475569">100%</text>
-  <line x1="78" y1="131.9" x2="663" y2="131.9" stroke="#10b981" stroke-width="1.4" stroke-dasharray="5 4"/><text x="667" y="135.9" text-anchor="start" font-size="11" font-weight="600" fill="#059669">85% full-score</text><text x="667" y="148.9" text-anchor="start" font-size="10" fill="#059669">threshold (75 pts)</text><line x1="78" y1="211.7" x2="663" y2="211.7" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="5 4"/><text x="667" y="215.7" text-anchor="start" font-size="11" font-weight="600" fill="#b45309">55% floor</text><text x="667" y="228.7" text-anchor="start" font-size="10" fill="#b45309">(0 pts)</text>
-  <rect x="114.1" y="209.0" width="72" height="149.0" rx="7" fill="#64748b" fill-opacity="0.88"/><text x="150.1" y="197.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">56.0%</text><text x="150.1" y="380" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Round 0</text><text x="150.1" y="396" text-anchor="middle" font-size="11" fill="#475569">(Baseline)</text><text x="150.1" y="412" text-anchor="middle" font-size="10.5" fill="#64748b">(180 calls)</text><rect x="258.4" y="115.9" width="72" height="242.1" rx="7" fill="#2563eb" fill-opacity="0.88"/><text x="294.4" y="103.9" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">91.0%</text><text x="294.4" y="380" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Round 1</text><text x="294.4" y="396" text-anchor="middle" font-size="11" fill="#475569">(Kept)</text><text x="294.4" y="412" text-anchor="middle" font-size="10.5" fill="#64748b">(361 calls)</text><rect x="402.6" y="92.0" width="72" height="266.0" rx="7" fill="#2563eb" fill-opacity="0.88"/><text x="438.6" y="80.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">100.0%</text><text x="438.6" y="380" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Round 2</text><text x="438.6" y="396" text-anchor="middle" font-size="11" fill="#475569">(Kept)</text><text x="438.6" y="412" text-anchor="middle" font-size="10.5" fill="#64748b">(462 calls)</text><line x1="510.8" y1="92" x2="510.8" y2="358" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="546.9" y="92.0" width="72" height="266.0" rx="7" fill="#059669" fill-opacity="0.88"/><text x="582.9" y="80.0" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">100.0%</text><text x="582.9" y="380" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Final Test</text><text x="582.9" y="396" text-anchor="middle" font-size="11" fill="#475569">(test.json)</text><text x="582.9" y="412" text-anchor="middle" font-size="10.5" fill="#64748b">(100/100 exact)</text>
-  <polyline points="150.1,209.0 294.4,115.9 438.6,92.0" fill="none" stroke="#1e3a8a" stroke-width="2.5"/>
-  <circle cx="150.1" cy="209.0" r="5.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5"/><circle cx="294.4" cy="115.9" r="5.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5"/><circle cx="438.6" cy="92.0" r="5.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5"/>
-
-  <!-- Y-axis title -->
-  <text x="24" y="225.0" text-anchor="middle" font-size="12" font-weight="600" fill="#334155" transform="rotate(-90 24 225.0)">Accuracy (%)</text>
-
-  <!-- Legend -->
-  <rect x="78" y="426" width="12" height="12" rx="3" fill="#64748b"/>
-  <text x="96" y="436" font-size="11" fill="#475569">Baseline (Round 0)</text>
-  <rect x="223" y="426" width="12" height="12" rx="3" fill="#2563eb"/>
-  <text x="241" y="436" font-size="11" fill="#475569">Kept Rewrite (check.json)</text>
-  <rect x="413" y="426" width="12" height="12" rx="3" fill="#059669"/>
-  <text x="431" y="436" font-size="11" fill="#475569">Held-out Test (test.json)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="454" font-family="Arial, Helvetica, sans-serif" fill="#20364b" font-size="15" role="img" aria-label="Public desk accuracy and correct answers by kind">
+<rect width="900" height="454" fill="#f5f8fc" rx="12"/>
+<text x="28" y="36" text-anchor="start" font-weight="700" font-size="22" fill="#20364b">Public desk accuracy</text>
+<text x="28" y="60" text-anchor="start" font-weight="400" font-size="14" fill="#4a637b">Harbour Equity Research   /   100 questions per row   /   The final test uses the best retained prompt.</text>
+<text x="158" y="89" text-anchor="middle" font-weight="400" font-size="12" fill="#4a637b">0%</text>
+<text x="293" y="89" text-anchor="middle" font-weight="400" font-size="12" fill="#4a637b">25%</text>
+<text x="428" y="89" text-anchor="middle" font-weight="400" font-size="12" fill="#4a637b">50%</text>
+<text x="563" y="89" text-anchor="middle" font-weight="400" font-size="12" fill="#4a637b">75%</text>
+<text x="698" y="89" text-anchor="middle" font-weight="400" font-size="12" fill="#4a637b">100%</text>
+<text x="28" y="242" text-anchor="start" font-weight="700" font-size="18" fill="#20364b">Correct answers by question kind</text>
+<text x="212" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">Change</text>
+<text x="333" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">Growth</text>
+<text x="454" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">Share</text>
+<text x="575" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">By how much</text>
+<text x="696" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">Average</text>
+<text x="817" y="274" text-anchor="middle" font-weight="700" font-size="14" fill="#20364b">Ratio</text>
+<text x="28" y="117" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Check · R0</text>
+<rect x="158" y="100" width="540" height="22" fill="#e1e9f2" rx="4"/>
+<rect x="158" y="100" width="302.40" height="22" fill="#647b91" rx="4"/>
+<text x="764" y="117" text-anchor="end" font-weight="700" font-size="16" fill="#647b91">56%</text>
+<text x="787" y="117" text-anchor="start" font-weight="400" font-size="14" fill="#647b91">baseline</text>
+<text x="28" y="307" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Check · R0</text>
+<rect x="155" y="286" width="114" height="31" rx="5" fill="#fbd7c4"/>
+<text x="212" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">1/25</text>
+<rect x="276" y="286" width="114" height="31" rx="5" fill="#fbd7c4"/>
+<text x="333" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">0/20</text>
+<rect x="397" y="286" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="454" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">20/20</text>
+<rect x="518" y="286" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="575" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">15/15</text>
+<rect x="639" y="286" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="696" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<rect x="760" y="286" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="817" y="307" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<text x="28" y="156" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Check · R1</text>
+<rect x="158" y="139" width="540" height="22" fill="#e1e9f2" rx="4"/>
+<rect x="158" y="139" width="540.00" height="22" fill="#2763aa" rx="4"/>
+<text x="764" y="156" text-anchor="end" font-weight="700" font-size="16" fill="#2763aa">100%</text>
+<text x="787" y="156" text-anchor="start" font-weight="400" font-size="14" fill="#2763aa">kept</text>
+<text x="28" y="346" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Check · R1</text>
+<rect x="155" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="212" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">25/25</text>
+<rect x="276" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="333" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">20/20</text>
+<rect x="397" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="454" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">20/20</text>
+<rect x="518" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="575" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">15/15</text>
+<rect x="639" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="696" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<rect x="760" y="325" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="817" y="346" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<text x="28" y="195" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Final test</text>
+<rect x="158" y="178" width="540" height="22" fill="#e1e9f2" rx="4"/>
+<rect x="158" y="178" width="540.00" height="22" fill="#087d71" rx="4"/>
+<text x="764" y="195" text-anchor="end" font-weight="700" font-size="16" fill="#087d71">100%</text>
+<text x="787" y="195" text-anchor="start" font-weight="400" font-size="14" fill="#087d71">held out</text>
+<text x="28" y="385" text-anchor="start" font-weight="700" font-size="15" fill="#20364b">Final test</text>
+<rect x="155" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="212" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">25/25</text>
+<rect x="276" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="333" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">20/20</text>
+<rect x="397" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="454" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">20/20</text>
+<rect x="518" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="575" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">15/15</text>
+<rect x="639" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="696" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<rect x="760" y="364" width="114" height="31" rx="5" fill="#c8ece3"/>
+<text x="817" y="385" text-anchor="middle" font-weight="700" font-size="15" fill="#20364b">10/10</text>
+<text x="28" y="434" text-anchor="start" font-weight="400" font-size="13" fill="#4a637b">Cells show correct / total. Green indicates 100%, amber 50–99% and coral below 50%.</text>
 </svg>
