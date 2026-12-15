@@ -130,33 +130,354 @@ def answer(llm: Any, instructions: str, item: dict) -> float | None:
     return None
 
 
+OPTIMIZER_SYSTEM = """You are an expert prompt engineer and financial research analyst optimizer.
+Your job is to infer a research desk's unwritten HOUSE STYLE from its past answered questions and write clear, general analyst instructions that match that house style.
+
+CRITICAL RULES:
+1. Write GENERAL rules by question kind/phrasing (e.g., how each kind of question is defined and calculated). NEVER write rules specific to a single company, report, or example number.
+2. PRESERVE working rules for question kinds that already have high accuracy (e.g., >= 90%). Focus your changes on failing question kinds or specific edge cases.
+3. For every failing question kind, mathematically deduce the EXACT formula that turns the table numbers into the desk's CORRECT ANSWER. Consider all plausible financial conventions:
+   - Absolute difference (V_end - V_start) vs reversed sign vs abs() vs percentage change ((V_end - V_start) / V_start * 100) vs dividing by abs(V_start) or V_end.
+   - Multi-year growth: total % growth vs simple average annual % growth (total / n_years) vs CAGR (((V_end / V_start) ** (1 / n_years) - 1) * 100), where n_years = Y_end - Y_start.
+   - Share change: percentage points ((s2 - s1) * 100) vs basis points ((s2 - s1) * 10000) vs relative % change ((s2 - s1) / s1 * 100) vs raw decimal difference (s2 - s1).
+   - Ratio: decimal (A / B) vs percentage (A / B * 100) vs inverse (B / A).
+   - Average: arithmetic mean vs geometric mean vs multi-year span.
+   - Negative numbers in parentheses like (1,244) mean -1244; check how negative denominators or negative signs behave.
+4. NEVER instruct the analyst to round answers (never say "round to 1 decimal", "round to 2 decimals", etc.). Always explicitly tell the analyst NOT to round intermediate or final values.
+5. Make the instructions concise, unambiguous, and directly usable as Python-style formulas (e.g. using ** for powers).
+
+Reply using EXACTLY these three XML blocks:
+<diagnosis>
+Briefly analyze each failing question kind and the exact formula that reproduces the desk's answers.
+</diagnosis>
+<checks>
+For at least 2 mistakes from each failing kind, write one line per mistake:
+ITEM_ID: <pure Python arithmetic formula using exact numbers from that item's table>
+</checks>
+<instructions>
+The complete, self-contained instructions for the analyst (starting from role & general table-reading rules, followed by clear rules for every question kind and edge case).
+</instructions>"""
+
+
+def _classify_question(question: str) -> str:
+    """Group questions purely by syntactic phrasing (no desk-specific logic)."""
+    ql = str(question or "").strip().lower()
+    if ql.startswith("what was the change in"):
+        return "change ('What was the change in ...')"
+    if ql.startswith("what was the growth in"):
+        return "growth ('What was the growth in ...')"
+    if "as a share of" in ql:
+        return "share ('How did X as a share of Y change ...')"
+    if ql.startswith("by how much"):
+        return "by_how_much ('By how much did ...')"
+    if ql.startswith("what was the average"):
+        return "average ('What was the average ...')"
+    if ql.startswith("what was the ratio"):
+        return "ratio ('What was the ratio of ...')"
+    words = ql.split()[:4]
+    return "other ('" + " ".join(words) + " ...')"
+
+
+def _kind_summary(rows: list[dict]) -> str:
+    """Summarize accuracy by question kind on the learn set."""
+    stats: dict[str, list[int]] = {}
+    for r in rows:
+        k = _classify_question(r["question"])
+        bucket = stats.setdefault(k, [0, 0])
+        bucket[0] += int(r["correct"])
+        bucket[1] += 1
+    lines = []
+    for k in sorted(stats):
+        ok, tot = stats[k]
+        pct = 100.0 * ok / max(tot, 1)
+        tag = "  <-- FAILING" if pct < 90.0 else "  (working well - preserve)"
+        lines.append(f"- {k}: {ok}/{tot} ({pct:.1f}%){tag}")
+    return "\n".join(lines)
+
+
+def _compact_mistake(row: dict, max_text_chars: int = 450) -> str:
+    """Format a wrong row with full table intact and long boilerplate notes trimmed."""
+    report = str(row["report"])
+    if "\n\nTEXT\n" in report:
+        table_part, text_part = report.split("\n\nTEXT\n", 1)
+        if len(text_part) > max_text_chars:
+            text_part = text_part[:max_text_chars].rstrip() + " ..."
+        report = table_part + "\n\nTEXT\n" + text_part
+    return (
+        f"--- {row['id']} [{_classify_question(row['question'])}]\n"
+        f"{report}\n\n"
+        f"QUESTION: {row['question']}\n"
+        f"ANALYST ANSWERED: {row['model_answer']}\n"
+        f"DESK CORRECT ANSWER: {row['correct_answer']}"
+    )
+
+
+def _select_mistakes(rows: list[dict], per_kind: int = 4, max_total: int = 18,
+                     seed: int = 0) -> list[dict]:
+    """Select a stratified, high-signal set of mistakes across all failing kinds."""
+    grouped: dict[str, list[dict]] = {}
+    for r in rows:
+        if r["correct"] == 0:
+            grouped.setdefault(_classify_question(r["question"]), []).append(r)
+    if not grouped:
+        return []
+
+    rng = random.Random(seed)
+    selected: list[dict] = []
+    # Visit kinds with most errors first so major failure modes always fit in budget
+    ordered_kinds = sorted(grouped, key=lambda k: -len(grouped[k]))
+    for kind in ordered_kinds:
+        items = list(grouped[kind])
+        # Prefer non-zero answers (0.0 hides scale/formula) and cleaner shorter tables
+        non_zero = [r for r in items if abs(float(r["correct_answer"])) > 1e-6]
+        zero_ans = [r for r in items if abs(float(r["correct_answer"])) <= 1e-6]
+        non_zero.sort(key=lambda r: len(r["report"]))
+        # Take from top compact pool with mild rotation by seed for fresh retries
+        pool = non_zero[:max(per_kind * 2, 8)]
+        if seed > 0 and len(pool) > per_kind:
+            rng.shuffle(pool)
+        # Ensure at least one negative-answer example is included if available
+        chosen: list[dict] = []
+        neg = [r for r in non_zero if float(r["correct_answer"]) < 0]
+        if neg and per_kind >= 2:
+            chosen.append(neg[seed % len(neg)])
+        for r in pool + non_zero + zero_ans:
+            if len(chosen) >= per_kind:
+                break
+            if r not in chosen:
+                chosen.append(r)
+        selected.extend(chosen)
+
+    return selected[:max_total]
+
+
+def _extract_tag(text: str, tag: str) -> str:
+    """Extract content inside <tag>...</tag> (case-insensitive)."""
+    m = re.search(rf"<{tag}>\s*(.*?)\s*</{tag}>", str(text or ""), re.S | re.I)
+    return m.group(1).strip() if m else ""
+
+
+def _parse_checks(checks_text: str) -> list[tuple[str, str]]:
+    """Parse 'ITEM_ID: formula' lines from the <checks> block."""
+    pairs: list[tuple[str, str]] = []
+    for raw in str(checks_text or "").splitlines():
+        line = raw.strip().lstrip("-*• ").strip()
+        if ":" not in line:
+            continue
+        item_id, formula = line.split(":", 1)
+        item_id = item_id.strip().strip("`[]()")
+        formula = formula.strip().strip("`")
+        if item_id and formula:
+            pairs.append((item_id, formula))
+    return pairs
+
+
+def _verify_checks(checks: list[tuple[str, str]],
+                   by_id: dict[str, dict]) -> tuple[int, int, list[str]]:
+    """Evaluate optimizer's proposed formulas with calc() against learn ground truth."""
+    matched = 0
+    total = 0
+    mismatches: list[str] = []
+    for item_id, formula in checks:
+        if item_id not in by_id:
+            continue
+        total += 1
+        row = by_id[item_id]
+        val = _eval_formula(formula)
+        truth = float(row["correct_answer"])
+        if is_correct(val, truth):
+            matched += 1
+        else:
+            mismatches.append(
+                f"- {item_id} ({row['question']}): your formula `{formula}` "
+                f"evaluated to {val}, but DESK CORRECT ANSWER is {truth}"
+            )
+    return matched, total, mismatches
+
+
+def _propose_instructions(
+    llm_creative: Any,
+    best_instructions: str,
+    learn_acc: float,
+    learn_rows: list[dict],
+    mistakes: list[dict],
+    round_notes: list[str],
+    max_verify_retries: int = 2,
+) -> tuple[str, str]:
+    """Ask llm_creative for improved instructions and verify its formulas with calc()."""
+    by_id = {r["id"]: r for r in mistakes}
+    mistakes_block = "\n\n".join(_compact_mistake(r) for r in mistakes)
+    notes_block = ("\n".join(round_notes[-4:]) if round_notes
+                   else "No previous rewrites yet.")
+
+    user_prompt = (
+        f"CURRENT INSTRUCTIONS (learn accuracy: {learn_acc:.1f}%):\n"
+        f"{best_instructions}\n\n"
+        f"LEARN-SET ACCURACY BY QUESTION KIND:\n{_kind_summary(learn_rows)}\n\n"
+        f"RECENT OPTIMIZATION HISTORY:\n{notes_block}\n\n"
+        f"SAMPLE MISTAKES FROM LEARN SET ({len(mistakes)} shown):\n"
+        f"{mistakes_block}\n\n"
+        "Deduce the desk's exact formulas for the failing question kinds, verify them "
+        "in <checks>, and output the complete updated <instructions>."
+    )
+
+    reply = ask(llm_creative, OPTIMIZER_SYSTEM, user_prompt)
+    instructions = _extract_tag(reply, "instructions")
+    diagnosis = _extract_tag(reply, "diagnosis")
+    checks = _parse_checks(_extract_tag(reply, "checks"))
+
+    # Pre-verify hypothesized formulas with calc() before spending 100 check calls
+    limit = getattr(llm_creative, "limit", MAX_CALLS)
+    for _ in range(max_verify_retries):
+        if llm_creative.calls() >= limit - 5:
+            break
+        matched, total, mismatches = _verify_checks(checks, by_id)
+        if total > 0 and not mismatches and instructions:
+            break
+        feedback = (
+            "Your formula verification had mismatches when evaluated by exact calc():\n"
+            + ("\n".join(mismatches) if mismatches
+               else "- Missing <checks> or <instructions> block.")
+            + "\n\nRe-check the exact table numbers and mathematical formula (remember "
+              "n_years = Y_end - Y_start, accounting parentheses (x) = -x, and check "
+              "amount vs %, CAGR vs simple annual vs total, percentage points vs basis "
+              "points vs relative %, decimal vs % ratio, arithmetic vs geometric mean). "
+              "Output corrected <diagnosis>, <checks>, and <instructions>."
+        )
+        followup = (
+            user_prompt
+            + "\n\nYOUR PREVIOUS ATTEMPT:\n" + reply
+            + "\n\nVERIFICATION FEEDBACK:\n" + feedback
+        )
+        reply2 = ask(llm_creative, OPTIMIZER_SYSTEM, followup)
+        inst2 = _extract_tag(reply2, "instructions")
+        if inst2:
+            reply = reply2
+            instructions = inst2
+            diagnosis = _extract_tag(reply2, "diagnosis") or diagnosis
+            checks = _parse_checks(_extract_tag(reply2, "checks"))
+
+    # Safety fallback if tags were omitted
+    if not instructions:
+        cleaned = reply.strip()
+        instructions = cleaned if len(cleaned) >= 40 else best_instructions
+    return instructions, diagnosis
+
+
 def improve(llm: Any, llm_creative: Any, learn: list[dict], check: list[dict],
             max_rounds: int = MAX_ROUNDS) -> tuple[str, list[dict]]:
-    """Your self-improving loop. Return (best instructions, history).
-
-    ``learn`` and ``check`` are lists of answered questions: each item has
-    "id", "report", "question" and "answer" (the desk's correct number).
-
-    Useful helpers (provided below):
-        score(llm, instructions, items)  -> (accuracy %, rows), one row per
-            question: "id", "question", "report", "model_answer",
-            "correct_answer", "correct" (1 or 0)
-        mistake_text(row)  -> one wrong row as text for the optimizer
-        ask(llm, system, user)  -> the model's reply as text
-
-    Suggested steps (Tutorial 11, Part 3):
-        1. score INITIAL_INSTRUCTIONS on learn and on check
-        2. show some mistakes to llm_creative (your optimizer prompt) and
-           ask for better instructions
-        3. score the new instructions on check; keep them only if better
-        4. repeat up to max_rounds times
-
-    history: one dictionary per round, e.g.
-        {"round": 1, "check_score": 71.0, "kept": True, "instructions": "..."}
+    """Self-improving analyst loop with stratified error analysis, calc()-verified
+    formula deduction, keep-if-better hill climbing with margin, and early stopping.
     """
-    ### YOUR CODE HERE
+    best = INITIAL_INSTRUCTIONS
     history: list[dict] = []
-    return INITIAL_INSTRUCTIONS, history
+    round_notes: list[str] = []
+
+    best_check, _ = score(llm, best, check)
+    learn_acc, learn_rows = score(llm, best, learn)
+    print(f"  [Round 0 / baseline] learn={learn_acc:.1f}%, check={best_check:.1f}% "
+          f"(calls={llm.calls()})")
+    history.append({
+        "round": 0,
+        "check_score": round(best_check, 2),
+        "best_check": round(best_check, 2),
+        "kept": True,
+        "calls": llm.calls(),
+        "instructions": best,
+    })
+
+    no_improve_streak = 0
+    check_cost = len(check)
+    learn_cost = len(learn)
+    call_limit = getattr(llm, "limit", MAX_CALLS)
+
+    for rnd in range(1, max_rounds + 1):
+        wrong_learn = [r for r in learn_rows if r["correct"] == 0]
+        if not wrong_learn:
+            print(f"  [Early stop] 100% on learn set (check={best_check:.1f}%).")
+            break
+        if best_check >= 100.0:
+            print("  [Early stop] 100% on check set.")
+            break
+        if call_limit - llm.calls() < check_cost + 5:
+            print(f"  [Early stop] call budget low ({llm.calls()}/{call_limit}).")
+            break
+
+        # Adaptive margin: require >= +1.5% below 95% to avoid noise; +1.0% near ceiling
+        margin = 1.0 if best_check >= 95.0 else 1.5
+
+        best_cand_inst = best
+        best_cand_score = -1.0
+        best_cand_diag = ""
+
+        # Up to 2 candidates in a round: only try a 2nd if the 1st fails to improve
+        max_cands = 2 if best_check < 95.0 else 1
+        for cand_idx in range(max_cands):
+            if cand_idx > 0 and call_limit - llm.calls() < check_cost + 5:
+                break
+            mistakes = _select_mistakes(
+                learn_rows, per_kind=4, max_total=18, seed=rnd * 10 + cand_idx
+            )
+            cand_inst, cand_diag = _propose_instructions(
+                llm_creative, best, learn_acc, learn_rows, mistakes, round_notes,
+                max_verify_retries=2,
+            )
+            cand_check, _ = score(llm, cand_inst, check)
+            print(f"  [Round {rnd} cand {cand_idx + 1}] check={cand_check:.1f}% "
+                  f"(best={best_check:.1f}%, calls={llm.calls()})")
+
+            if cand_check > best_cand_score:
+                best_cand_score = cand_check
+                best_cand_inst = cand_inst
+                best_cand_diag = cand_diag
+
+            if cand_check >= best_check + margin:
+                break
+            round_notes.append(
+                f"Round {rnd} attempt {cand_idx + 1} scored {cand_check:.1f}% on check "
+                f"(vs best {best_check:.1f}%) and was REJECTED. Summary: "
+                f"{cand_diag[:220]}"
+            )
+
+        kept = best_cand_score >= best_check + margin
+        if kept:
+            prev_check = best_check
+            best = best_cand_inst
+            best_check = best_cand_score
+            no_improve_streak = 0
+            round_notes.append(
+                f"Round {rnd} IMPROVED check from {prev_check:.1f}% to "
+                f"{best_check:.1f}% and was KEPT."
+            )
+            # Re-score on learn only if we will run another round and have budget
+            if (rnd < max_rounds and best_check < 100.0
+                    and call_limit - llm.calls() >= learn_cost + check_cost + 6):
+                learn_acc, learn_rows = score(llm, best, learn)
+                print(f"  [Round {rnd} KEPT] new learn={learn_acc:.1f}%, "
+                      f"check={best_check:.1f}% (calls={llm.calls()})")
+            else:
+                print(f"  [Round {rnd} KEPT] check={best_check:.1f}% "
+                      f"(calls={llm.calls()})")
+        else:
+            no_improve_streak += 1
+            print(f"  [Round {rnd} REJECTED] cand={best_cand_score:.1f}% vs "
+                  f"best={best_check:.1f}% (calls={llm.calls()})")
+
+        history.append({
+            "round": rnd,
+            "check_score": round(best_cand_score, 2),
+            "best_check": round(best_check, 2),
+            "kept": kept,
+            "calls": llm.calls(),
+            "instructions": best_cand_inst,
+        })
+
+        # Early stop if converged at high accuracy with no further gain
+        if no_improve_streak >= 2 and best_check >= 90.0:
+            print(f"  [Early stop] plateau at check={best_check:.1f}%.")
+            break
+
+    return best, history
 
 
 # Everything below is provided. No edits are needed.
