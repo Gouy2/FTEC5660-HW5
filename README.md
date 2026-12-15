@@ -112,15 +112,31 @@ questions and the desks' answers were written for this course.
 
 ### 1. How the analyst learns
 
-![Learning loop with sampled examples, formula checks, conditional rewrites and held-out evaluation](figures/loop_architecture.svg)
+```mermaid
+flowchart TD
+    A[Score initial prompt on learn and check] --> B{Stop?}
+    B -->|Yes| T[Test the best prompt once]
+    B -->|No| C[Sample mistakes and correct examples from learn]
+    C --> D[Rewrite the prompt and verify formulas]
+    D -->|Verified| E[Score candidate on check]
+    D -->|Retries exhausted| F[Keep current prompt]
+    E -->|Gain below margin| F
+    E -->|Gain meets margin| G[Adopt candidate and refresh learn if needed]
+    F --> B
+    G --> B
+```
 
-I start with instructions for reading tables and score them on both `learn` and `check`. I sample up to four errors per question kind, cycling through the kinds until I reach 18 errors. I favor compact tables, nonzero targets and examples with negative answers. For each kind scoring at least 90% on `learn`, I also show one correct example so the optimizer can see which behavior to preserve. I ask the optimizer to infer general rules and demonstrate each affected kind on two distinct mistakes, or one when only one is available. I evaluate the formulas with `calc()` against the desk’s tolerance and allow two corrections. Only verified candidates reach `check`. I keep a rewrite if it gains at least 1.5 percentage points, or 1 point when the current best is at least 95%. Below 95%, I allow a second candidate after a failed attempt. I reuse the previous errors after rejection and refresh `learn` after acceptance only if another round can run. I stop at perfect accuracy on either split, two rounds without a gain at 90% or higher, five rounds, or insufficient calls. Each answer uses one model call to extract values and write a formula. Python evaluates the formula, falling back to the model’s numeric answer if evaluation fails.
+I sample up to four mistakes per question kind (18 total), favoring short tables, nonzero targets and negative answers. For each kind scoring at least 90% on `learn`, I include one correct example to preserve working rules. The optimizer proposes general rules and demonstrates each on two distinct mistakes when available. I verify the formulas with `calc()` and allow two corrections before skipping a candidate. I accept a rewrite if `check` accuracy rises by at least 1.5 percentage points, or 1 point once accuracy reaches 95%. Below 95%, I can try a second candidate in the same round. I stop at perfect accuracy on either split, two flat rounds at 90% or higher, five rounds, or insufficient calls. Each answer uses one model call. Python evaluates the proposed formula and falls back to the model’s numeric answer if evaluation fails.
 
 ### 2. Public desk results
 
-![Check accuracy by round, final test accuracy and per-kind results](figures/check_score_curve.svg)
+| Evaluation | Accuracy | Correct |
+| :--- | :--- | ---: |
+| Check · Round 0 | `██████████████` 56% | 56/100 |
+| Check · Round 1 | `█████████████████████████` 100% | 100/100 |
+| Held-out test | `█████████████████████████` 100% | 100/100 |
 
-**One rewrite raised check accuracy from 56% to 100%. The final analyst answered 100 of 100 test questions correctly.** The complete public run took 1.9 minutes. The [round history](history.csv) records 281 of 1,500 allowed learning calls. Scoring the initial instructions took 180 calls, the optimizer used one, and validating the candidate took 100. The optimizer passed all four required formula checks on its first attempt. A perfect check score ended the loop, so the last row has no new learn score. The runner used a separate 100 calls for the [held-out predictions](results.csv).
+One rewrite raised check accuracy by **44 percentage points**. The [round history](history.csv) records 281 learning calls out of 1,500 allowed. The baseline used 180 calls, the optimizer passed all four formula checks in one call, and validation took 100 calls. The perfect check score ended the loop before another learn pass. The [held-out test](results.csv) used 100 additional calls. The full run took 1.9 minutes.
 
 All 44 initial check errors came from two kinds. The analyst missed 24 of 25 change questions and all 20 growth questions. Even the one correct change answer gave little evidence about the rule. In `C066`, the gearing ratio stayed at 24.9 in both years, so the amount difference and percentage change both give zero. This is why I prioritize nonzero examples. The rewrite fixed all 44 errors while retaining the other 56 correct answers.
 
@@ -128,14 +144,14 @@ All 44 initial check errors came from two kinds. The analyst missed 24 of 25 cha
 
 The [full final instructions](best_instructions.txt) distinguish questions that look very similar. In the table below, `a` and `b` are the starting and ending values, `n` is the elapsed number of years, and `s` is a component divided by its total in the same year.
 
-| Wording | Rule in the learned prompt | Check evidence |
-| --- | --- | --- |
-| What was the change in X? | Total percentage change, `100 * (b - a) / a` | 1/25 → 25/25 |
-| What was the growth in X? | Compound annual growth, `100 * ((b / a) ** (1 / n) - 1)` | 0/20 → 20/20 |
-| How did X as a share of Y change? | Percentage points, `100 * (s_end - s_start)` | 20/20 → 20/20 |
-| By how much did X increase or decrease? | Magnitude in table units, `abs(b - a)` | 15/15 → 15/15 |
-| What was the average? | Arithmetic mean of the named values | 10/10 → 10/10 |
-| What was the ratio of X to Y? | Decimal quotient, `X / Y` | 10/10 → 10/10 |
+| Question | Learned rule | Check R0 | Check R1 | Test |
+| :--- | :--- | ---: | ---: | ---: |
+| What was the change in X? | Total percentage change, `100 * (b - a) / a` | 1/25 | 25/25 | 25/25 |
+| What was the growth in X? | Compound annual growth, `100 * ((b / a) ** (1 / n) - 1)` | 0/20 | 20/20 | 20/20 |
+| How did X as a share of Y change? | Percentage points, `100 * (s_end - s_start)` | 20/20 | 20/20 | 20/20 |
+| By how much did X increase or decrease? | Magnitude in table units, `abs(b - a)` | 15/15 | 15/15 | 15/15 |
+| What was the average? | Arithmetic mean of the named values | 10/10 | 10/10 | 10/10 |
+| What was the ratio of X to Y? | Decimal quotient, `X / Y` | 10/10 | 10/10 | 10/10 |
 
 For example, operating cash flow in `T005` rose from 210,027 in 2017 to 339,096 in 2019. That is a total change of 61.4535%, while the question asks for growth. Subtracting one from the square root of the ratio and multiplying by 100 gives an annual rate of 27.0644%, matching the desk. The analyst kept the full computed value, 27.06436455734531. The prompt explicitly prohibits rounding.
 
